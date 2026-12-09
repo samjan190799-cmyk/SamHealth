@@ -90,6 +90,22 @@ struct FormaWatchSnapshot: Codable, Equatable {
         ]
     }
 
+    // MARK: Общий контейнер
+
+    static func load(from defaults: UserDefaults? = UserDefaults(suiteName: appGroupId)) -> FormaWatchSnapshot? {
+        guard let data = defaults?.data(forKey: storageKey) else { return nil }
+        return try? JSONDecoder().decode(FormaWatchSnapshot.self, from: data)
+    }
+
+    func save(to defaults: UserDefaults? = UserDefaults(suiteName: FormaWatchSnapshot.appGroupId)) {
+        guard let defaults, let data = try? JSONEncoder().encode(self) else { return }
+        defaults.set(data, forKey: Self.storageKey)
+    }
+}
+
+// Инициализатор лежит в расширении: объявленный в самой структуре он убрал бы автоматический поэлементный
+// инициализатор, которым пользуются остальные (static let empty, sample, телефон, тесты).
+extension FormaWatchSnapshot {
     /// Читает сообщение телефона; любое неполное или чужое сообщение даёт nil
     init?(payload: [String: Any]) {
         guard payload["command"] as? String == Self.command else { return nil }
@@ -111,17 +127,5 @@ struct FormaWatchSnapshot: Codable, Equatable {
             waterMl: waterMl, waterGoalMl: waterGoalMl,
             updatedAt: Date(timeIntervalSince1970: updated)
         )
-    }
-
-    // MARK: Общий контейнер
-
-    static func load(from defaults: UserDefaults? = UserDefaults(suiteName: appGroupId)) -> FormaWatchSnapshot? {
-        guard let data = defaults?.data(forKey: storageKey) else { return nil }
-        return try? JSONDecoder().decode(FormaWatchSnapshot.self, from: data)
-    }
-
-    func save(to defaults: UserDefaults? = UserDefaults(suiteName: FormaWatchSnapshot.appGroupId)) {
-        guard let defaults, let data = try? JSONEncoder().encode(self) else { return }
-        defaults.set(data, forKey: Self.storageKey)
     }
 }

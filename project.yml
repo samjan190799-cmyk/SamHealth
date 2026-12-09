@@ -31,6 +31,7 @@ targets:
     sources:
       - path: Sources
       - path: Widgets/FormaWidgetIntents.swift
+      - path: WatchShared/FormaWatchSnapshot.swift
     info:
       path: Sources/Info.plist
       properties:
@@ -167,6 +168,9 @@ targets:
       # Часы тренировки по реальному времени (общий с телефоном, проверен тестами)
       - path: Sources/WorkoutLogic.swift
       - path: Sources/Assets.xcassets
+      - path: WatchShared/FormaWatchSnapshot.swift
+    dependencies:
+      - target: FormaWatchWidgets
     info:
       path: WatchSources/Info.plist
       properties:
@@ -200,6 +204,44 @@ targets:
         CURRENT_PROJECT_VERSION: "6"
         MARKETING_VERSION: "1.6"
 
+  FormaWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "10.0"
+    # Компликации циферблата Apple Watch. Лежит внутри приложения часов (PlugIns), id начинается с id приложения часов.
+    sources:
+      - path: WatchWidgets
+      - path: WatchShared/FormaWatchSnapshot.swift
+    info:
+      path: WatchWidgets/Info.plist
+      properties:
+        CFBundleName: FormaWatchWidgets
+        CFBundleDisplayName: Forma Watch Widgets
+        CFBundleIdentifier: com.samvel.forma.watchkitapp.widgets
+        CFBundleVersion: "6"
+        CFBundleShortVersionString: "1.6"
+        CFBundlePackageType: XPC!
+        ITSAppUsesNonExemptEncryption: false
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: WatchWidgets/FormaWatchWidgets.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.samvel.forma.watchkitapp.widgets
+        CODE_SIGN_ENTITLEMENTS: WatchWidgets/FormaWatchWidgets.entitlements
+        SWIFT_VERSION: "5.9"
+        PRODUCT_NAME: FormaWatchWidgets
+        SDKROOT: watchos
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        GENERATE_INFOPLIST_FILE: "NO"
+        ALWAYS_SEARCH_USER_PATHS: "NO"
+        SKIP_INSTALL: "YES"
+        CURRENT_PROJECT_VERSION: "6"
+        MARKETING_VERSION: "1.6"
+
   FormaTests:
     type: bundle.unit-test
     platform: iOS
@@ -210,6 +252,7 @@ targets:
       - path: Tests/WatchLogicTests
       - path: WatchSources/WatchWorkoutLogic.swift
       - path: WatchSources/WatchWorkoutType.swift
+      - path: WatchShared/FormaWatchSnapshot.swift
     dependencies:
       - target: Forma
     settings:

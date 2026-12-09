@@ -87,6 +87,9 @@ public final class FormaWidgetDataManager {
     private var lastCacheReadTime: Date = .distantPast
     private let cacheLock = NSLock()
     
+    /// Вызывается после сохранения снимка; приложение подключает сюда отправку данных на часы
+    public var onSnapshotSaved: ((FormaWidgetDataSnapshot) -> Void)?
+    
     public var sharedDefaults: UserDefaults? {
         UserDefaults(suiteName: FormaWidgetDataManager.appGroupId) ?? UserDefaults.standard
     }
@@ -177,6 +180,9 @@ public final class FormaWidgetDataManager {
             WidgetCenter.shared.reloadAllTimelines()
         }
         #endif
+        
+        // Телефон передаёт тот же снимок часам для компликаций (подключается в приложении; в виджетах пусто)
+        onSnapshotSaved?(snapshot)
     }
     
     public func getSnapshot() -> FormaWidgetDataSnapshot {

@@ -1,6 +1,7 @@
 import Foundation
 import WatchConnectivity
 import Combine
+import WidgetKit
 
 public class WatchConnectivityManager: NSObject, WCSessionDelegate, ObservableObject {
     public static let shared = WatchConnectivityManager()
@@ -99,6 +100,13 @@ public class WatchConnectivityManager: NSObject, WCSessionDelegate, ObservableOb
                 }
             }
             
+        case "sync_complication":
+            // Данные для компликаций: кладём в общий контейнер App Group и просим перерисовать виджеты часов
+            if let snapshot = FormaWatchSnapshot(payload: message) {
+                snapshot.save()
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+
         case "finish_workout":
             self.isWorkoutActive = false
             self.activeWorkoutName = nil

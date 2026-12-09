@@ -342,6 +342,21 @@ jobs:
             fi
           fi
           
+          # 3.1. Профиль для расширения компликаций внутри приложения часов
+          WATCH_WIDGETS_APPEX="/tmp/ipa_work/Payload/Forma.app/Watch/FormaWatch.app/PlugIns/FormaWatchWidgets.appex"
+          if [ -d "$WATCH_WIDGETS_APPEX" ]; then
+            if [ -f "/tmp/profiles/com.samvel.forma.watchkitapp.widgets.mobileprovision" ]; then
+              echo "Embedding watch widgets profile into FormaWatchWidgets.appex"
+              cp /tmp/profiles/com.samvel.forma.watchkitapp.widgets.mobileprovision "$WATCH_WIDGETS_APPEX/embedded.mobileprovision"
+            fi
+            if [ ! -f "$WATCH_WIDGETS_APPEX/embedded.mobileprovision" ]; then
+              echo "❌ CRITICAL ERROR: нет профиля для FormaWatchWidgets.appex (com.samvel.forma.watchkitapp.widgets)"
+              exit 1
+            fi
+          else
+            echo "⚠️ В архиве нет расширения компликаций FormaWatchWidgets.appex"
+          fi
+
           # 4. Синхронизация версий во всех Info.plist внутри IPA
           echo "=== SYNCHRONIZING VERSIONS ACROSS ALL BUNDLES ==="
           MARKETING_VERSION="${MARKETING_VERSION:-1.5}"
@@ -354,7 +369,7 @@ jobs:
           done
           
           # 5. Гарантируем правильные ключи в Widgets Info.plist (NSExtensionPointIdentifier)
-          find /tmp/ipa_work -name "Info.plist" | grep -i "FormaWidgets.appex" | while read -r winfo; do
+          find /tmp/ipa_work -name "Info.plist" | grep -i -E "FormaWidgets.appex|FormaWatchWidgets.appex" | while read -r winfo; do
             echo "Enforcing NSExtension in $winfo"
             /usr/libexec/PlistBuddy -c "Add :NSExtension dict" "$winfo" 2>/dev/null || true
             /usr/libexec/PlistBuddy -c "Add :NSExtension:NSExtensionPointIdentifier string com.apple.widgetkit-extension" "$winfo" 2>/dev/null || \
@@ -362,7 +377,7 @@ jobs:
           done
           
           # 6. Гарантируем правильные ключи в Watch Info.plist (single-target watchOS app & AppIcon)
-          find /tmp/ipa_work -name "Info.plist" | grep -i "FormaWatch.app" | while read -r winfo; do
+          find /tmp/ipa_work -name "Info.plist" | grep -i "FormaWatch.app" | grep -v ".appex/" | while read -r winfo; do
             echo "Enforcing single-target watch keys and icons in $winfo"
             /usr/libexec/PlistBuddy -c "Add :WKApplication bool true" "$winfo" 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :WKApplication true" "$winfo" || true
             /usr/libexec/PlistBuddy -c "Delete :WKWatchKitApp" "$winfo" 2>/dev/null || true
@@ -447,6 +462,20 @@ jobs:
               fi
             fi
             codesign --force --sign "$CERT_IDENTITY" $KEYCHAIN_ARG $W_ENT_ARG --timestamp=none "$appex"
+          done
+          
+          # Подпись расширения компликаций внутри приложения часов (раньше самого приложения часов: подписи идут изнутри наружу)
+          find /tmp/ipa_work/Payload/Forma.app/Watch -type d -name "*.appex" 2>/dev/null | while read -r wappex; do
+            echo "Signing nested watch extension: $wappex"
+            WW_ENT_ARG=""
+            if [ -f "$wappex/embedded.mobileprovision" ]; then
+              security cms -D -i "$wappex/embedded.mobileprovision" > /tmp/ww_prov.plist
+              /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' /tmp/ww_prov.plist > /tmp/ww_ent.plist 2>/dev/null || true
+              if [ -f "/tmp/ww_ent.plist" ]; then
+                WW_ENT_ARG="--entitlements /tmp/ww_ent.plist --generate-entitlement-der"
+              fi
+            fi
+            codesign --force --sign "$CERT_IDENTITY" $KEYCHAIN_ARG $WW_ENT_ARG --timestamp=none "$wappex"
           done
           
           # Подпись Watch приложения

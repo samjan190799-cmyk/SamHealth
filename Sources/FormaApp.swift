@@ -31,6 +31,8 @@ struct FormaApp: App {
             CloudSyncManager.shared.start()
             _ = HealthKitManager.shared
             _ = BackgroundStepManager.shared
+            // Данные дня уходят на часы для компликаций при каждом запуске процесса, в том числе фоновом
+            FormaWatchComplicationSync.install()
         }
     }
 

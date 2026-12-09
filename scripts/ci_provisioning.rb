@@ -127,7 +127,9 @@ end
 target_bundles = {
   'com.samvel.forma' => 'Forma AppStore',
   'com.samvel.forma.widgets' => 'Forma Widgets AppStore',
-  'com.samvel.forma.watchkitapp' => 'Forma Watch AppStore'
+  'com.samvel.forma.watchkitapp' => 'Forma Watch AppStore',
+  # Компликации часов: расширение внутри приложения часов, id начинается с id приложения часов
+  'com.samvel.forma.watchkitapp.widgets' => 'Forma Watch Widgets AppStore'
 }
 
 puts "📋 Ensuring Bundle IDs exist..."
@@ -195,12 +197,24 @@ target_bundles.each do |bid_str, prof_name|
     rescue => cap_err
     end
   elsif target_bid && bid_str == 'com.samvel.forma.watchkitapp'
+    # HealthKit для тренировок, App Groups для данных компликаций (общий контейнер с расширением виджетов)
+    ['HEALTHKIT', 'APP_GROUPS'].each do |cap|
+      begin
+        Spaceship::ConnectAPI::BundleIdCapability.create(
+          bundle_id_id: target_bid.id,
+          capability_type: cap
+        )
+        puts "  ✅ Enabled capability #{cap} for #{bid_str}"
+      rescue => cap_err
+      end
+    end
+  elsif target_bid && bid_str == 'com.samvel.forma.watchkitapp.widgets'
     begin
       Spaceship::ConnectAPI::BundleIdCapability.create(
         bundle_id_id: target_bid.id,
-        capability_type: 'HEALTHKIT'
+        capability_type: 'APP_GROUPS'
       )
-      puts "  ✅ Enabled capability HEALTHKIT for #{bid_str}"
+      puts "  ✅ Enabled capability APP_GROUPS for #{bid_str}"
     rescue => cap_err
     end
   end
@@ -231,7 +245,7 @@ target_bundles.each do |bid_str, prof_name|
   end
 
   # Всегда пересоздаем профиль виджетов, чтобы Apple выпустила профиль с недавно включенной App Group
-  if bid_str == 'com.samvel.forma.widgets'
+  if ['com.samvel.forma.widgets', 'com.samvel.forma.watchkitapp', 'com.samvel.forma.watchkitapp.widgets'].include?(bid_str)
     matching_profiles.each do |p|
       puts "🔄 Deleting existing widget profile #{p.name} to pick up latest App Groups from Developer Portal..."
       begin

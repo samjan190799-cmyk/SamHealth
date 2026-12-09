@@ -152,7 +152,9 @@ def ensure_bundle_ids_and_profiles(headers, cert_id):
     targets = {
         'com.samvel.forma': 'Forma AppStore',
         'com.samvel.forma.widgets': 'Forma Widgets AppStore',
-        'com.samvel.forma.watchkitapp': 'Forma Watch AppStore'
+        'com.samvel.forma.watchkitapp': 'Forma Watch AppStore',
+        # Компликации часов: расширение внутри приложения часов
+        'com.samvel.forma.watchkitapp.widgets': 'Forma Watch Widgets AppStore'
     }
 
     # 1. Fetch Bundle IDs
@@ -188,7 +190,9 @@ def ensure_bundle_ids_and_profiles(headers, cert_id):
             elif bid_str == 'com.samvel.forma.widgets':
                 caps = ['APP_GROUPS']
             elif bid_str == 'com.samvel.forma.watchkitapp':
-                caps = ['HEALTHKIT']
+                caps = ['HEALTHKIT', 'APP_GROUPS']
+            elif bid_str == 'com.samvel.forma.watchkitapp.widgets':
+                caps = ['APP_GROUPS']
             for cap in caps:
                 requests.post('https://api.appstoreconnect.apple.com/v1/bundleIdCapabilities', json={
                     "data": {
@@ -230,7 +234,7 @@ def ensure_bundle_ids_and_profiles(headers, cert_id):
             ]
 
             valid_profile = None
-            if bid_str == 'com.samvel.forma.widgets':
+            if bid_str in ('com.samvel.forma.widgets', 'com.samvel.forma.watchkitapp', 'com.samvel.forma.watchkitapp.widgets'):
                 for p in matching_for_bid:
                     p_id = p.get('id')
                     print(f"Deleting widget profile {p_id} to regenerate with fresh App Groups from portal...")

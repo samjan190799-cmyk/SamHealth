@@ -14,6 +14,8 @@ on:
       - 'Sources/WorkoutLogic.swift'
       - 'Tests/WatchLogicTests/**'
       - 'project.yml'
+      - 'WatchShared/**'
+      - 'WatchWidgets/**'
       - 'scripts/watch_unit_tests.sh'
       - '.github/workflows/watch_tests.yml'
   pull_request:

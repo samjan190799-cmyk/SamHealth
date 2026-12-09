@@ -12,6 +12,8 @@ on:
     paths:
       - 'Sources/**'
       - 'project.yml'
+      - 'WatchShared/**'
+      - 'WatchWidgets/**'
       - '.github/workflows/release_guard.yml'
       - '.github/workflows/testflight.yml'
   pull_request:

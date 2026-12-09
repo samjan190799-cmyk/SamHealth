@@ -10,6 +10,8 @@ on:
       - 'Sources/**'
       - 'Tests/**'
       - 'project.yml'
+      - 'WatchShared/**'
+      - 'WatchWidgets/**'
       - 'scripts/ios_unit_tests.sh'
       - '.github/workflows/unit_tests.yml'
   pull_request:

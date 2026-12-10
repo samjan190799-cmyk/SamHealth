@@ -66,6 +66,36 @@ enum FormaWatchStyle {
     }
 }
 
+/// Прямоугольный виджет «одно крупное число»: строка с целью сверху и значение на всю ширину под ней.
+/// Шрифт крупный с запасом и сжимается сам, если число длинное или место на циферблате меньше.
+struct FormaWatchBigNumber: View {
+    let icon: String
+    let caption: String
+    let value: String
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                Text(caption)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .font(.system(.footnote, design: .rounded, weight: .semibold))
+            .foregroundStyle(tint)
+            .widgetAccentable()
+
+            Text(value)
+                .font(.system(size: 46, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
 // MARK: - Шаги
 
 struct FormaWatchStepsWidget: Widget {
@@ -97,15 +127,13 @@ struct FormaWatchStepsView: View {
             .gaugeStyle(.accessoryCircular)
             .tint(FormaWatchStyle.steps)
         case .accessoryRectangular:
-            VStack(alignment: .leading, spacing: 2) {
-                Label("Шаги", systemImage: "figure.walk")
-                    .font(.headline)
-                    .widgetAccentable()
-                Text("\(snapshot.steps.formatted()) из \(snapshot.stepGoal.formatted())")
-                    .font(.body)
-                ProgressView(value: snapshot.stepsProgress)
-                    .tint(FormaWatchStyle.steps)
-            }
+            // Как у часов-шагомеров: маленькая строка с целью сверху, под ней число шагов на всю ширину
+            FormaWatchBigNumber(
+                icon: "figure.walk",
+                caption: "из \(snapshot.stepGoal.formatted())",
+                value: snapshot.steps.formatted(),
+                tint: FormaWatchStyle.steps
+            )
         case .accessoryInline:
             Label("\(snapshot.steps.formatted()) шагов", systemImage: "figure.walk")
         case .accessoryCorner:
@@ -153,15 +181,12 @@ struct FormaWatchWaterView: View {
             .gaugeStyle(.accessoryCircular)
             .tint(FormaWatchStyle.water)
         case .accessoryRectangular:
-            VStack(alignment: .leading, spacing: 2) {
-                Label("Вода", systemImage: "drop.fill")
-                    .font(.headline)
-                    .widgetAccentable()
-                Text("\(FormaWatchStyle.liters(snapshot.waterMl)) из \(FormaWatchStyle.liters(snapshot.waterGoalMl))")
-                    .font(.body)
-                ProgressView(value: snapshot.waterProgress)
-                    .tint(FormaWatchStyle.water)
-            }
+            FormaWatchBigNumber(
+                icon: "drop.fill",
+                caption: "из \(FormaWatchStyle.liters(snapshot.waterGoalMl))",
+                value: FormaWatchStyle.liters(snapshot.waterMl),
+                tint: FormaWatchStyle.water
+            )
         case .accessoryInline:
             Label(FormaWatchStyle.liters(snapshot.waterMl), systemImage: "drop.fill")
         case .accessoryCorner:

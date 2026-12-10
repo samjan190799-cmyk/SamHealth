@@ -15,6 +15,9 @@ struct FormaWatchSnapshot: Codable, Equatable {
     var waterMl: Double
     var waterGoalMl: Double
     var updatedAt: Date
+    /// Пройдено за день, км. Необязательное и последнее: старые снимки и сообщения без него читаются,
+    /// а поэлементный инициализатор принимает его со значением по умолчанию nil
+    var distanceKm: Double?
 
     static let appGroupId = "group.com.samvel.forma"
     static let storageKey = "forma_watch_complication_snapshot"
@@ -34,7 +37,8 @@ struct FormaWatchSnapshot: Codable, Equatable {
         steps: 6_840, stepGoal: 10_000,
         activeCalories: 385, activeCaloriesGoal: 500,
         waterMl: 1_750, waterGoalMl: 2_500,
-        updatedAt: Date()
+        updatedAt: Date(),
+        distanceKm: 5.1
     )
 
     // MARK: Доли цели
@@ -58,6 +62,7 @@ struct FormaWatchSnapshot: Codable, Equatable {
         copy.steps = 0
         copy.activeCalories = 0
         copy.waterMl = 0
+        if copy.distanceKm != nil { copy.distanceKm = 0 }
         return copy
     }
 
@@ -69,6 +74,7 @@ struct FormaWatchSnapshot: Codable, Equatable {
         abs(steps - old.steps) >= 100
             || abs(activeCalories - old.activeCalories) >= 10
             || abs(waterMl - old.waterMl) >= 1
+            || abs((distanceKm ?? 0) - (old.distanceKm ?? 0)) >= 0.1
             || stepGoal != old.stepGoal
             || activeCaloriesGoal != old.activeCaloriesGoal
             || waterGoalMl != old.waterGoalMl
@@ -78,7 +84,7 @@ struct FormaWatchSnapshot: Codable, Equatable {
 
     /// Словарь из простых типов: WatchConnectivity передаёт только их
     var payload: [String: Any] {
-        [
+        var message: [String: Any] = [
             "command": Self.command,
             "steps": steps,
             "stepGoal": stepGoal,
@@ -88,6 +94,9 @@ struct FormaWatchSnapshot: Codable, Equatable {
             "waterGoalMl": waterGoalMl,
             "updatedAt": updatedAt.timeIntervalSince1970
         ]
+        // Optional в словарь класть нельзя: ключ есть, только когда дистанция известна
+        if let distanceKm { message["distanceKm"] = distanceKm }
+        return message
     }
 
     // MARK: Общий контейнер
@@ -125,7 +134,9 @@ extension FormaWatchSnapshot {
             steps: Int(steps), stepGoal: Int(stepGoal),
             activeCalories: activeCalories, activeCaloriesGoal: activeCaloriesGoal,
             waterMl: waterMl, waterGoalMl: waterGoalMl,
-            updatedAt: Date(timeIntervalSince1970: updated)
+            updatedAt: Date(timeIntervalSince1970: updated),
+            // Необязательная: сообщение телефона старой версии приходит без неё
+            distanceKm: number("distanceKm")
         )
     }
 }

@@ -2838,6 +2838,9 @@ public class HealthKitManager: ObservableObject {
             lastUpdated: Date()
         )
         
+        // Часам нужна и дистанция за день (в снимке виджетов её нет). Без данных «Здоровья» — оценка по шагам,
+        // как в советах ИИ по дефициту калорий
+        FormaWatchComplicationSync.setDistance(distanceTodayKm > 0 ? distanceTodayKm : Double(realSteps) * 0.00075)
         FormaWidgetDataManager.shared.saveSnapshot(snapshot)
         
         if waterConsumedToday > 0 && HydrationLiveActivityManager.isLiveActivityEnabled {

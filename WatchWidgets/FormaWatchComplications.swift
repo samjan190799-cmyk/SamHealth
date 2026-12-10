@@ -57,6 +57,11 @@ enum FormaWatchStyle {
         String(format: "%.1f", max(0, ml) / 1_000).replacingOccurrences(of: ".", with: ",")
     }
 
+    /// 8,66 → «8,7 км»: дистанция за день с одним знаком после запятой
+    static func kilometers(_ km: Double) -> String {
+        String(format: "%.1f", max(0, km)).replacingOccurrences(of: ".", with: ",") + " км"
+    }
+
     /// 1750 → «1,75 л» для воды в строке; мелкие значения остаются в миллилитрах
     static func liters(_ ml: Double) -> String {
         if ml < 1_000 { return "\(Int(ml.rounded())) мл" }
@@ -127,10 +132,11 @@ struct FormaWatchStepsView: View {
             .gaugeStyle(.accessoryCircular)
             .tint(FormaWatchStyle.steps)
         case .accessoryRectangular:
-            // Как у часов-шагомеров: маленькая строка с целью сверху, под ней число шагов на всю ширину
+            // Как у часов-шагомеров: маленькая строка с километрами сверху, под ней число шагов на всю ширину.
+            // Пока телефон не прислал дистанцию (старая версия), сверху цель
             FormaWatchBigNumber(
                 icon: "figure.walk",
-                caption: "из \(snapshot.stepGoal.formatted())",
+                caption: snapshot.distanceKm.map(FormaWatchStyle.kilometers) ?? "из \(snapshot.stepGoal.formatted())",
                 value: snapshot.steps.formatted(),
                 tint: FormaWatchStyle.steps
             )

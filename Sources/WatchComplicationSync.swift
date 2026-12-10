@@ -28,6 +28,8 @@ enum FormaWatchComplicationSync {
     private static var lastSent: FormaWatchSnapshot?
     private static var lastSentAt: Date = .distantPast
     private static var retryScheduled = false
+    /// Дистанция за день: в снимке виджетов телефона её нет, поэтому `HealthKitManager` передаёт её отдельно
+    private static var currentDistanceKm: Double?
 
     /// Подключает отправку к сохранению снимка виджетов. Вызывается при каждом запуске процесса,
     /// в том числе фоновом: тогда данные уходят на часы и без открытого приложения.
@@ -43,9 +45,16 @@ enum FormaWatchComplicationSync {
     /// Запоминает снимок как последний и передаёт его часам, как только это возможно
     static func push(_ snapshot: FormaWatchSnapshot) {
         queue.async {
-            latest = snapshot
+            var withDistance = snapshot
+            withDistance.distanceKm = currentDistanceKm
+            latest = withDistance
             sendLatest()
         }
+    }
+
+    /// Запоминает дистанцию за день; вызывается перед сохранением снимка, поэтому уходит вместе с ним
+    static func setDistance(_ km: Double) {
+        queue.async { currentDistanceKm = max(0, km) }
     }
 
     /// Сессия активировалась или на часах поставили приложение: отправляем последний снимок, если он ждёт

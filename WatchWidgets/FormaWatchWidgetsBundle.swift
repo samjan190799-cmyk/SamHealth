@@ -10,5 +10,6 @@ struct FormaWatchWidgetsBundle: WidgetBundle {
         FormaWatchStepsWidget()
         FormaWatchWaterWidget()
         FormaWatchTodayWidget()
+        FormaWatchRingsWidget()
     }
 }

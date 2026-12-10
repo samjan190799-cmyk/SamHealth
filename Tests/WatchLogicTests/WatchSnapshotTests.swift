@@ -16,9 +16,10 @@ final class FormaWatchSnapshotTests: XCTestCase {
     }
 
     private func snapshot(steps: Int = 5_000, stepGoal: Int = 10_000, calories: Double = 250, caloriesGoal: Double = 500,
-                          water: Double = 1_000, waterGoal: Double = 2_500, updatedAt: Date = Date()) -> FormaWatchSnapshot {
+                          water: Double = 1_000, waterGoal: Double = 2_500, updatedAt: Date = Date(),
+                          distance: Double? = nil) -> FormaWatchSnapshot {
         FormaWatchSnapshot(steps: steps, stepGoal: stepGoal, activeCalories: calories, activeCaloriesGoal: caloriesGoal,
-                           waterMl: water, waterGoalMl: waterGoal, updatedAt: updatedAt)
+                           waterMl: water, waterGoalMl: waterGoal, updatedAt: updatedAt, distanceKm: distance)
     }
 
     // MARK: Доли цели
@@ -91,6 +92,35 @@ final class FormaWatchSnapshotTests: XCTestCase {
         XCTAssertNil(FormaWatchSnapshot(payload: incomplete))
     }
 
+    func testDistanceTravelsWithThePayloadAndStaysOptional() throws {
+        let walked = snapshot(updatedAt: Date(timeIntervalSince1970: 1_800_000_000), distance: 8.66)
+        XCTAssertEqual(try XCTUnwrap(FormaWatchSnapshot(payload: walked.payload)), walked)
+
+        // Сообщение без дистанции (телефон старой версии) читается, дистанция просто неизвестна
+        let unknown = snapshot(updatedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertNil(unknown.payload["distanceKm"])
+        XCTAssertNil(try XCTUnwrap(FormaWatchSnapshot(payload: unknown.payload)).distanceKm)
+    }
+
+    func testYesterdaysDistanceIsResetToo() {
+        let yesterday = utc.date(from: DateComponents(year: 2026, month: 11, day: 12, hour: 21))!
+        let now = utc.date(from: DateComponents(year: 2026, month: 11, day: 13, hour: 8))!
+        XCTAssertEqual(snapshot(updatedAt: yesterday, distance: 7.2).forToday(now: now, calendar: utc).distanceKm, 0)
+        XCTAssertNil(snapshot(updatedAt: yesterday).forToday(now: now, calendar: utc).distanceKm)
+    }
+
+    func testSnapshotSavedBeforeDistanceExistedStillLoads() throws {
+        // Снимок, записанный сборкой без дистанции, после обновления должен читаться, а не обнуляться
+        let suite = "forma.watch.snapshot.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let oldJSON = #"{"steps":1234,"stepGoal":10000,"activeCalories":100,"activeCaloriesGoal":500,"waterMl":750,"waterGoalMl":2500,"updatedAt":0}"#
+        defaults.set(Data(oldJSON.utf8), forKey: FormaWatchSnapshot.storageKey)
+        let loaded = try XCTUnwrap(FormaWatchSnapshot.load(from: defaults))
+        XCTAssertEqual(loaded.steps, 1_234)
+        XCTAssertNil(loaded.distanceKm)
+    }
+
     func testOnlyNoticeableChangesAreWorthSending() {
         let base = snapshot(steps: 5_000, calories: 250, water: 1_000)
         XCTAssertFalse(snapshot(steps: 5_040, calories: 254, water: 1_000).differsEnoughToSend(from: base))
@@ -98,6 +128,8 @@ final class FormaWatchSnapshotTests: XCTestCase {
         XCTAssertTrue(snapshot(steps: 5_000, calories: 260, water: 1_000).differsEnoughToSend(from: base))
         XCTAssertTrue(snapshot(steps: 5_000, calories: 250, water: 1_250).differsEnoughToSend(from: base))
         XCTAssertTrue(snapshot(stepGoal: 12_000).differsEnoughToSend(from: snapshot(stepGoal: 10_000)))
+        XCTAssertTrue(snapshot(distance: 3.2).differsEnoughToSend(from: snapshot(distance: 3.0)))
+        XCTAssertFalse(snapshot(distance: 3.05).differsEnoughToSend(from: snapshot(distance: 3.0)))
     }
 
     // MARK: Общий контейнер

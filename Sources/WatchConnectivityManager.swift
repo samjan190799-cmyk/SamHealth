@@ -22,6 +22,8 @@ public class WatchConnectivityManager: NSObject, WCSessionDelegate, ObservableOb
     }
     
     public func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        // Снимок дня для циферблата, записанный до активации сессии, уходит на часы сейчас
+        FormaWatchComplicationSync.resendLatest()
         DispatchQueue.main.async {
             self.isWatchAppInstalled = session.isWatchAppInstalled
             self.isReachable = session.isReachable
@@ -30,6 +32,13 @@ public class WatchConnectivityManager: NSObject, WCSessionDelegate, ObservableOb
     
     #if os(iOS)
     public func sessionDidBecomeInactive(_ session: WCSession) {}
+    public func sessionWatchStateDidChange(_ session: WCSession) {
+        DispatchQueue.main.async {
+            self.isWatchAppInstalled = session.isWatchAppInstalled
+        }
+        // Приложение на часах только что поставили или сменили часы: отправляем им свежие данные дня
+        FormaWatchComplicationSync.resendLatest()
+    }
     public func sessionDidDeactivate(_ session: WCSession) {
         WCSession.default.activate()
     }

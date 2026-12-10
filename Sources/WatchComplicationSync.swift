@@ -23,47 +23,75 @@ extension FormaWatchSnapshot {
 
 enum FormaWatchComplicationSync {
     private static let queue = DispatchQueue(label: "com.samvel.forma.watch-complication-sync")
+    /// Последний снимок дня. Не теряется, если отправить сразу нельзя: уходит, когда сессия поднялась или кончилась пауза
+    private static var latest: FormaWatchSnapshot?
     private static var lastSent: FormaWatchSnapshot?
     private static var lastSentAt: Date = .distantPast
-    private static var lastQueuedAt: Date = .distantPast
+    private static var retryScheduled = false
 
     /// Подключает отправку к сохранению снимка виджетов. Вызывается при каждом запуске процесса,
     /// в том числе фоновом: тогда данные уходят на часы и без открытого приложения.
     static func install() {
+        // Сессию связи с часами на телефоне раньше создавали только экраны «Настройки» и «Тренировки».
+        // Пока их не открыли, сессия не активировалась, и данные для циферблата не уходили вовсе (нули на часах).
+        _ = WatchConnectivityManager.shared
         FormaWidgetDataManager.shared.onSnapshotSaved = { snapshot in
             push(FormaWatchSnapshot(widget: snapshot))
         }
     }
 
-    /// Передаёт снимок часам, если часы есть, приложение на них стоит и данные заметно изменились
+    /// Запоминает снимок как последний и передаёт его часам, как только это возможно
     static func push(_ snapshot: FormaWatchSnapshot) {
         queue.async {
-            guard WCSession.isSupported() else { return }
-            let session = WCSession.default
-            guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+            latest = snapshot
+            sendLatest()
+        }
+    }
 
-            let now = Date()
-            // Не чаще раза в минуту и только при заметном изменении
-            guard now.timeIntervalSince(lastSentAt) >= 60 else { return }
-            if let previous = lastSent, !snapshot.differsEnoughToSend(from: previous) { return }
+    /// Сессия активировалась или на часах поставили приложение: отправляем последний снимок, если он ждёт
+    static func resendLatest() {
+        queue.async { sendLatest() }
+    }
 
-            if session.isComplicationEnabled, session.remainingComplicationUserInfoTransfers > 0 {
-                // Особая очередь для компликаций: будит приложение часов сразу, но передач ограниченное число в сутки
-                session.transferCurrentComplicationUserInfo(snapshot.payload)
-            } else if now.timeIntervalSince(lastQueuedAt) >= 15 * 60 {
-                // Компликации на циферблате нет или лимит исчерпан: кладём свежие данные в обычную очередь,
-                // прежние неотправленные снимки отменяем, чтобы очередь не росла
-                for transfer in session.outstandingUserInfoTransfers
-                where (transfer.userInfo["command"] as? String) == FormaWatchSnapshot.command {
-                    transfer.cancel()
-                }
-                session.transferUserInfo(snapshot.payload)
-                lastQueuedAt = now
-            } else {
-                return
+    /// Только на `queue`
+    private static func sendLatest() {
+        guard let snapshot = latest, WCSession.isSupported() else { return }
+        let session = WCSession.default
+        // Пока сессия не активна (первые секунды после запуска), снимок ждёт в `latest` до `resendLatest()`
+        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+        if let previous = lastSent, !snapshot.differsEnoughToSend(from: previous) { return }
+
+        let now = Date()
+        let sinceLastSend = now.timeIntervalSince(lastSentAt)
+        guard sinceLastSend >= 60 else {
+            // Не чаще раза в минуту; последнее изменение (например, стакан воды) уйдёт, когда пауза кончится
+            scheduleRetry(after: 60 - sinceLastSend)
+            return
+        }
+
+        if session.isComplicationEnabled, session.remainingComplicationUserInfoTransfers > 0 {
+            // Особая очередь для компликаций: будит приложение часов сразу, но передач ограниченное число в сутки
+            session.transferCurrentComplicationUserInfo(snapshot.payload)
+        } else {
+            // Компликации на циферблате нет или лимит исчерпан: обычная очередь, прежние неотправленные снимки
+            // отменяем, чтобы в ней всегда лежал один, самый свежий
+            for transfer in session.outstandingUserInfoTransfers
+            where (transfer.userInfo["command"] as? String) == FormaWatchSnapshot.command {
+                transfer.cancel()
             }
-            lastSent = snapshot
-            lastSentAt = now
+            session.transferUserInfo(snapshot.payload)
+        }
+        lastSent = snapshot
+        lastSentAt = now
+    }
+
+    /// Только на `queue`
+    private static func scheduleRetry(after delay: TimeInterval) {
+        guard !retryScheduled else { return }
+        retryScheduled = true
+        queue.asyncAfter(deadline: .now() + max(1, delay)) {
+            retryScheduled = false
+            sendLatest()
         }
     }
 }

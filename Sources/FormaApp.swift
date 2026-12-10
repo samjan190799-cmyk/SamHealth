@@ -29,10 +29,11 @@ struct FormaApp: App {
         MainActor.assumeIsolated {
             // Первым: облачные данные должны попасть на устройство раньше, чем менеджеры прочитают состояние
             CloudSyncManager.shared.start()
+            // Данные дня уходят на часы для компликаций при каждом запуске процесса, в том числе фоновом.
+            // До менеджеров здоровья: первый снимок дня они пишут сразу при создании, и он не должен пройти мимо.
+            FormaWatchComplicationSync.install()
             _ = HealthKitManager.shared
             _ = BackgroundStepManager.shared
-            // Данные дня уходят на часы для компликаций при каждом запуске процесса, в том числе фоновом
-            FormaWatchComplicationSync.install()
         }
     }
 
